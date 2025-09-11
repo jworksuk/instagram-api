@@ -12,22 +12,12 @@ class Story implements Arrayable
     public function __construct(
         protected int      $id,
         protected DateTime $takenAtDate,
-        array              $videoResources,
+        protected ?string  $videoUrl,
         protected string   $displayUrl,
         protected string   $typeName,
         protected array    $mentions = [],
         protected ?int     $locationId = null
     ) {
-        foreach ($videoResources as $videoResource) {
-            $videoResource = (array) $videoResource;
-            $this->videoResources[] = new VideoResource(
-                $videoResource['src'],
-                $videoResource['config_width'],
-                $videoResource['config_height'],
-                $videoResource['mime_type'],
-                $videoResource['profile']
-            );
-        }
     }
 
     public function getId(): int
@@ -40,12 +30,9 @@ class Story implements Arrayable
         return $this->takenAtDate;
     }
 
-    /**
-     * @return VideoResource[]
-     */
-    public function getVideoResources(): array
+    public function getVideoUrl(): ?string
     {
-        return $this->videoResources;
+        return $this->videoUrl;
     }
 
     public function getDisplayUrl(): string
@@ -71,6 +58,15 @@ class Story implements Arrayable
         return $this->locationId;
     }
 
+    protected static function getVideoUrlFromArray(?array $data): ?string
+    {
+        if (empty($data)) {
+            return null;
+        }
+
+        return $data[0]['url'] ?? null;
+    }
+
     public function toArray(): array
     {
         return [
@@ -87,7 +83,7 @@ class Story implements Arrayable
     public static function fromArray(array $story): self
     {
         // get taggable objects
-        $tappableObjects = collect($story['tappable_objects']);
+        $tappableObjects = collect($story['tappable_objects'] ?? []);
 
         // get location id from taggable objects
         $locationId = $tappableObjects->filter(function ($taggableObject) {
@@ -104,10 +100,10 @@ class Story implements Arrayable
         })->toArray();
 
         return new Story(
-            $story['id'],
-            DateTime::createFromFormat('U', $story['taken_at_timestamp']),
-            $story['video_resources'] ?? [],
-            $story['display_url'],
+            $story['pk'],
+            DateTime::createFromFormat('U', $story['taken_at']),
+            static::getVideoUrlFromArray($story['video_versions'] ?? []),
+            $story['image_versions2']['candidates'][0]['url'],
             $story['__typename'],
             $mentions,
             $locationId,
