@@ -7,6 +7,6 @@ $api = new JWorksUK\InstagramApi\Client(
     include __DIR__ . '/cookie.php'
 );
 
-$stories = $api->getStoriesByProfileId(25025320);
+$stories = $api->getStoriesByProfileIds([25025320]);
 
 dump($stories);

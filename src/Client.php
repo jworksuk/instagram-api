@@ -6,10 +6,10 @@ use Exception;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Collection;
+use JWorksUK\InstagramApi\Endpoints\GetStoriesEndpoint;
 use JWorksUK\InstagramApi\Responses\CommentsResponse;
 use JWorksUK\InstagramApi\Responses\MediaResponse;
 use JWorksUK\InstagramApi\Models\Comment;
-use JWorksUK\InstagramApi\Models\Story;
 use JWorksUK\InstagramApi\Models\Media;
 use JWorksUK\InstagramApi\Models\Profile;
 use GuzzleHttp\Client as GuzzleHttp;
@@ -17,9 +17,8 @@ use GuzzleHttp\Client as GuzzleHttp;
 class Client
 {
     const string USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36' .
-    ' (KHTML, like Gecko) Chrome/92.0.4515.159 Safari/537.36';
+    ' (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
     const string LOCALE = 'en-EN';
-
     const string API_BASE = 'https://www.instagram.com/graphql/query/';
 
     public function __construct(protected GuzzleHttp $httpClient, protected CookieJar $cookies)
@@ -117,41 +116,10 @@ class Client
     /**
      * @throws Exception|GuzzleException
      */
-    public function getStoriesByProfileId(int $profileId): Collection
+    public function getStoriesByProfileIds(array $profileId): Collection
     {
-        $response = $this->httpClient->request(
-            'GET',
-            self::API_BASE,
-            [
-                'query' => [
-                    'query_hash' => 'de8017ee0a7c9c45ec4260733d81ea31',
-                    'variables' => json_encode([
-                        "reel_ids" =>[$profileId],
-                        "tag_names" =>[],
-                        "location_ids" => [],
-                        "highlight_reel_ids" => [],
-                        "precomposed_overlay"=> false,
-                        "show_story_viewer_list" => true,
-                        "story_viewer_fetch_count" => 50,
-                        "story_viewer_cursor"=> ""
-                    ])
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders()
-            ]
-        );
-
-        $response = json_decode((string) $response->getBody(), true);
-
-        if (!isset($response['data']['reels_media'][0])) {
-            return collect();
-        }
-
-        $reelsMedia = $response['data']['reels_media'][0];
-
-        return collect($reelsMedia['items'])->map(function (array $story) {
-            return Story::fromArray($story);
-        });
+        $endpoint = new GetStoriesEndpoint($this->httpClient, $this->cookies);
+        return $endpoint->execute($profileId);
     }
 
     /**
