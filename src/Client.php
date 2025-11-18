@@ -6,6 +6,7 @@ use Exception;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Collection;
+use JWorksUK\InstagramApi\Endpoints\GetMediaByUsernameEndpoint;
 use JWorksUK\InstagramApi\Endpoints\GetStoriesEndpoint;
 use JWorksUK\InstagramApi\Responses\CommentsResponse;
 use JWorksUK\InstagramApi\Responses\MediaResponse;
@@ -125,50 +126,10 @@ class Client
     /**
      * @throws Exception|GuzzleException
      */
-    public function getMedia(string $username, ?string $endCursor = null, $limit = 12): MediaResponse
+    public function getMedia(string $username, ?string $endCursor = null, int $limit = 12): MediaResponse
     {
-        $response = $this->httpClient->request(
-            'POST',
-            self::API_BASE,
-            [
-                'form_params' => [
-                    'doc_id' => '9066276850131169',
-                    'variables' => json_encode([
-                        'data' => [
-                            'count' => $limit,
-                            'include_reel_media_seen_timestamp' => true,
-                            'include_relationship_info' => true,
-                            'latest_besties_reel_media' => true,
-                            'latest_reel_media' => true,
-                        ],
-                        'username' => $username,
-                        '__relay_internal__pv__PolarisIsLoggedInrelayprovider' => true,
-                        '__relay_internal__pv__PolarisShareSheetV3relayprovider' => false,
-                        'after' => $endCursor
-                    ]),
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders(),
-            ]
-        );
-
-        $response = json_decode($response->getBody(), true);
-
-        if (!isset($response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['edges'])) {
-            throw new Exception('media not found');
-        }
-
-        $media = collect($response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['edges'])
-            ->pluck('node')
-            ->map(function ($post) {
-                return Media::create($post);
-            });
-
-        $endCursor = $this->getEndCursor(
-            $response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['page_info']
-        );
-
-        return new MediaResponse($media, $endCursor);
+        $endpoint = new GetMediaByUsernameEndpoint($this->httpClient, $this->cookies);
+        return $endpoint->execute($username, $endCursor, $limit);
     }
 
     /**

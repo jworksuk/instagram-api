@@ -115,8 +115,6 @@ class Media implements Arrayable
     private static function getThumbnailFromImages(array $images): string
     {
         return collect($images)->reject(function (array $image) {
-            return $image['height'] !== $image['width'];
-        })->reject(function (array $image) {
             return $image['width'] > 640;
         })->pluck('url')->first();
     }

@@ -32,9 +32,28 @@ $ composer require jworksuk/instagram-api
 
 ## Usage
 
+See `/examples` directory
+
 ``` php
-$skeleton = new JWorksUK\InstagramApi();
-echo $skeleton->echoPhrase('Hello, League!');
+$sessionId = new GuzzleHttp\Cookie\SetCookie([
+    "Name"     => 'sessionid',
+    "Value"    => 'ak91F09c_6sADwlo', // example
+    "Domain"   => ".instagram.com",
+    "Path"     => "/",
+    "Expires"  => '2026-01-01 00:00:00', // example
+    "Max-Age"  => "31536000",
+    "Secure"   => true,
+    "Discard"  => false,
+    "HttpOnly" => false,
+]);
+$cookieJar = new GuzzleHttp\Cookie\CookieJar(false, [$sessionId]);
+
+$instagramApiClient = new JWorksUK\InstagramApi\Client(
+    new GuzzleHttp\Client(),
+    $cookieJar
+);
+
+$stories = $instagramApiClient->getStoriesByProfileIds([25025320]);
 ```
 
 ## Change log

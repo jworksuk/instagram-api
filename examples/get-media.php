@@ -7,6 +7,6 @@ $api = new JWorksUK\InstagramApi\Client(
     include __DIR__ . '/cookie.php'
 );
 
-$media = $api->getMedia('ishowspeed');
+$media = $api->getMedia(username: 'ishowspeed', limit: 3);
 
 dump($media);

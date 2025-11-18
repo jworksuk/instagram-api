@@ -87,21 +87,19 @@ class Story implements Arrayable
 
     public static function fromArray(array $story, ?int $userId): self
     {
-        // get taggable objects
-        $tappableObjects = collect($story['tappable_objects'] ?? []);
+        $location = collect($story['story_locations'] ?? [])->first(function (array $location) {
+            return $location['location']['pk'] ?? false;
+        });
+        $locationId = $location['location']['pk'] ?? null;
 
-        // get location id from taggable objects
-        $locationId = $tappableObjects->filter(function ($taggableObject) {
-            return $taggableObject['__typename'] === 'GraphTappableLocation';
-        })->map(function ($location) {
-            return $location['id'];
-        })->first() ?? null;
+        // get taggable objects
+        $storyBloksStickers = collect($story['story_bloks_stickers'] ?? []);
 
         // get mentions from taggable objects
-        $mentions = $tappableObjects->filter(function ($taggableObject) {
-            return $taggableObject['__typename'] === 'GraphTappableMention';
+        $mentions = $storyBloksStickers->filter(function ($taggableObject) {
+            return $taggableObject['bloks_sticker']['id'] === 'bloks_sticker_id';
         })->map(function ($mention) {
-            return $mention['username'];
+            return $mention['bloks_sticker']['sticker_data']['ig_mention']['username'];
         })->toArray();
 
         return new Story(
