@@ -11,17 +11,19 @@ use Psr\Http\Message\ResponseInterface;
 
 class GetStoriesEndpointTest extends TestCase
 {
+    use StubsHttp;
+
     public function testExecute(): void
     {
-        $mockClient = $this->createMock(Client::class);
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $mockClient = $this->createStub(Client::class);
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockClient->method('request')->willReturn($mockResponse);
         $mockResponse->method('getBody')->willReturn(new Stream(
             fopen('data://text/plain,' . file_get_contents(__DIR__ . '/../Stubs/stories.json'), 'r')
         ));
-        $cookieJar = $this->createMock(CookieJar::class);
+        $cookieJar = $this->createStub(CookieJar::class);
 
-        $endpoint = new GetStoriesEndpoint($mockClient, $cookieJar);
+        $endpoint = new GetStoriesEndpoint($mockClient, $cookieJar, $this->session());
         $stories = $endpoint->execute([12345]);
 
         /** @var Story $story2 */
@@ -41,15 +43,15 @@ class GetStoriesEndpointTest extends TestCase
 
     public function testExecuteNoStories(): void
     {
-        $mockClient = $this->createMock(Client::class);
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $mockClient = $this->createStub(Client::class);
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockClient->method('request')->willReturn($mockResponse);
         $mockResponse->method('getBody')->willReturn(new Stream(
             fopen('data://text/plain,' . file_get_contents(__DIR__ . '/../Stubs/stories-no-stories.json'), 'r')
         ));
-        $cookieJar = $this->createMock(CookieJar::class);
+        $cookieJar = $this->createStub(CookieJar::class);
 
-        $endpoint = new GetStoriesEndpoint($mockClient, $cookieJar);
+        $endpoint = new GetStoriesEndpoint($mockClient, $cookieJar, $this->session());
         $stories = $endpoint->execute([12345]);
         $this->assertCount(0, $stories);
     }

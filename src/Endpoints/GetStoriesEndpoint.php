@@ -4,60 +4,41 @@ namespace JWorksUK\InstagramApi\Endpoints;
 
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Collection;
+use JWorksUK\InstagramApi\Exceptions\InstagramException;
 use JWorksUK\InstagramApi\Models\Story;
-use Random\RandomException;
 
 class GetStoriesEndpoint extends Endpoint
 {
+    const string QUERY_NAME = 'PolarisStoriesV3ReelPageStandaloneQuery';
+    const string DOC_ID = '29740604962242354';
+
+    const array RELAY_PROVIDERS = [
+        '__relay_internal__pv__PolarisCommunityNoteStoriesLabelEnabledrelayprovider' => true,
+    ];
+
     /**
-     * @param int[] $profileIds
-     * @throws GuzzleException
-     * @throws RandomException
+     * @param array<int|string> $profileIds
+     * @return Collection<int, Story> empty when none of the profiles have an active story
+     * @throws InstagramException|GuzzleException
      */
     public function execute(array $profileIds): Collection
     {
-        $response = $this->httpClient->request(
-            'POST',
-            self::API_BASE,
-            [
-                'form_params' => [
-                    'av' => 17841473472877267,
-                    '__d' => 'www',
-                    '__user' => 0,
-                    '__a' => 1,
-                    'dpr' => 2,
-                    '__comet_req' => 7,
-                    '__spin_b' => 'trunk',
-                    '__spin_t' => 1757611380,
-                    '__crn' => 'comet.igweb.PolarisProfilePostsTabRoute',
-                    'fb_api_caller_class' => 'RelayModern',
-                    'fb_api_req_friendly_name' => 'PolarisStoriesV3ReelPageStandaloneQuery',
-                    'variables' => json_encode([
-                        'reel_ids_arr' => $profileIds
-                    ]),
-                    'server_timestamps' => true,
-                    'doc_id' => 24030498283300634,
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders()
-            ]
-        );
+        $data = $this->graphql(self::QUERY_NAME, self::DOC_ID, [
+            'reel_ids_arr' => array_map('strval', array_values($profileIds)),
+        ]);
 
-        $response = json_decode((string) $response->getBody(), true);
-
-        if (!isset($response['data']['xdt_api__v1__feed__reels_media']['reels_media'])) {
-            return collect();
+        if (!array_key_exists('xdt_api__v1__feed__reels_media', $data)) {
+            throw new InstagramException('stories not found');
         }
 
-        $reelsMedia = collect($response['data']['xdt_api__v1__feed__reels_media']['reels_media']);
+        $stories = [];
+        foreach ($data['xdt_api__v1__feed__reels_media']['reels_media'] ?? [] as $reel) {
+            foreach ($reel['items'] ?? [] as $item) {
+                $story = Story::fromArray($item, $reel['user']['id'] ?? $reel['user']['pk'] ?? null);
+                $stories[$story->getId()] = $story;
+            }
+        }
 
-        return collect($reelsMedia->reduce(function (array $stories, array $reelsMedia) {
-            $user = $reelsMedia['user'];
-             collect($reelsMedia['items'])->each(function (array $item) use (&$stories, $user) {
-                 $story = Story::fromArray($item, $user['id']);
-                 $stories[$story->getId()] = $story;
-             });
-            return $stories;
-        }, []))->values();
+        return collect($stories)->values();
     }
 }

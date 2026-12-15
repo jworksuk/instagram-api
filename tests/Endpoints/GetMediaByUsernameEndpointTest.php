@@ -12,17 +12,19 @@ use Psr\Http\Message\ResponseInterface;
 
 class GetMediaByUsernameEndpointTest extends TestCase
 {
+    use StubsHttp;
+
     public function testExecute(): void
     {
-        $mockClient = $this->createMock(Client::class);
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $mockClient = $this->createStub(Client::class);
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockClient->method('request')->willReturn($mockResponse);
         $mockResponse->method('getBody')->willReturn(new Stream(
             fopen('data://text/plain,' . file_get_contents(__DIR__ . '/../Stubs/ishowspeed-media.json'), 'r')
         ));
-        $cookieJar = $this->createMock(CookieJar::class);
+        $cookieJar = $this->createStub(CookieJar::class);
 
-        $endpoint = new GetMediaByUsernameEndpoint($mockClient, $cookieJar);
+        $endpoint = new GetMediaByUsernameEndpoint($mockClient, $cookieJar, $this->session());
         $mediaResponse = $endpoint->execute('ishowspeed');
         $mediaCollection = $mediaResponse->getMedias();
 
@@ -76,15 +78,15 @@ class GetMediaByUsernameEndpointTest extends TestCase
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('media not found');
 
-        $mockClient = $this->createMock(Client::class);
-        $mockResponse = $this->createMock(ResponseInterface::class);
+        $mockClient = $this->createStub(Client::class);
+        $mockResponse = $this->createStub(ResponseInterface::class);
         $mockClient->method('request')->willReturn($mockResponse);
         $mockResponse->method('getBody')->willReturn(new Stream(
             fopen('data://text/plain,{}', 'r')
         ));
-        $cookieJar = $this->createMock(CookieJar::class);
+        $cookieJar = $this->createStub(CookieJar::class);
 
-        $endpoint = new GetMediaByUsernameEndpoint($mockClient, $cookieJar);
+        $endpoint = new GetMediaByUsernameEndpoint($mockClient, $cookieJar, $this->session());
         $endpoint->execute('ishowspeed');
     }
 }

@@ -2,69 +2,59 @@
 
 namespace JWorksUK\InstagramApi\Endpoints;
 
-use Exception;
 use GuzzleHttp\Exception\GuzzleException;
+use JWorksUK\InstagramApi\Exceptions\InstagramException;
 use JWorksUK\InstagramApi\Models\Media;
 use JWorksUK\InstagramApi\Responses\MediaResponse;
-use Random\RandomException;
 
 class GetMediaByUsernameEndpoint extends Endpoint
 {
+    const string QUERY_NAME = 'PolarisProfilePostsTabContentQuery_connection';
+    const string DOC_ID = '29701968462775981';
+
+    const array RELAY_PROVIDERS = [
+        '__relay_internal__pv__PolarisProductTagIndicatorEnabledrelayprovider' => false,
+        '__relay_internal__pv__PolarisLinksInMediaEnabledrelayprovider' => false,
+        '__relay_internal__pv__PolarisMultiCaptionCarouselEnabledrelayprovider' => true,
+        '__relay_internal__pv__PolarisShortDramaEnabledrelayprovider' => true,
+        '__relay_internal__pv__PolarisSEOIsCrawlerrelayprovider' => false,
+        '__relay_internal__pv__PolarisThreadsStyleCommentsEnabledrelayprovider' => false,
+        '__relay_internal__pv__PolarisReelsRecoDebugOverlayEnabledrelayprovider' => false,
+    ];
+
     /**
-     * @throws Exception
-     * @throws GuzzleException
-     * @throws RandomException
+     * @throws InstagramException|GuzzleException
      */
     public function execute(string $username, ?string $endCursor = null, int $limit = 12): MediaResponse
     {
-        $response = $this->httpClient->request(
-            'POST',
-            self::API_BASE,
-            [
-                'form_params' => [
-                    'doc_id' => '32201987959445177',
-                    'variables' => json_encode([
-                        'data' => [
-                            'count' => $limit,
-                            'include_reel_media_seen_timestamp' => true,
-                            'include_relationship_info' => true,
-                            'latest_besties_reel_media' => true,
-                            'latest_reel_media' => true,
-                        ],
-                        'username' => $username,
-                        '__relay_internal__pv__PolarisIsLoggedInrelayprovider' => true,
-                        'after' => $endCursor
-                    ]),
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders(),
-            ]
-        );
+        $data = $this->graphql(self::QUERY_NAME, self::DOC_ID, [
+            'after' => $endCursor,
+            'before' => null,
+            'data' => [
+                'count' => $limit,
+                'include_reel_media_seen_timestamp' => true,
+                'include_relationship_info' => true,
+                'latest_besties_reel_media' => true,
+                'latest_reel_media' => true,
+            ],
+            'first' => $limit,
+            'include_multi_captions' => true,
+            'last' => null,
+            'pass_links_in_media_enabled' => false,
+            'pass_product_tag_indicator_enabled' => false,
+            'username' => $username,
+        ]);
 
-        $response = json_decode($response->getBody(), true);
+        $connection = $data['xdt_api__v1__feed__user_timeline_graphql_connection'] ?? null;
 
-        if (!isset($response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['edges'])) {
-            throw new Exception('media not found');
+        if (!isset($connection['edges'])) {
+            throw new InstagramException('media not found');
         }
 
-        $media = collect($response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['edges'])
+        $media = collect($connection['edges'])
             ->pluck('node')
-            ->map(function ($post) {
-                return Media::create($post);
-            });
+            ->map(fn (array $post) => Media::create($post));
 
-        $endCursor = $this->getEndCursor(
-            $response['data']['xdt_api__v1__feed__user_timeline_graphql_connection']['page_info']
-        );
-
-        return new MediaResponse($media, $endCursor);
-    }
-
-    protected function getEndCursor(array $pageInfo): ?string
-    {
-        if ($pageInfo['has_next_page']) {
-            return $pageInfo['end_cursor'];
-        }
-        return null;
+        return new MediaResponse($media, $this->getEndCursor($connection['page_info'] ?? []));
     }
 }
