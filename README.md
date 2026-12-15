@@ -33,29 +33,38 @@ $ composer require jworksuk/instagram-api
 
 ## Usage
 
-See `/examples` directory
+This talks to instagram.com's private web API, so it needs the cookies of a logged-in session.
+Instagram treats a request that carries only `sessionid` as logged out: copy `sessionid`,
+`ds_user_id`, `csrftoken`, `mid`, `ig_did` and `datr` from your browser
+(see `examples/cookie.example.php`).
 
 ``` php
-$sessionId = new GuzzleHttp\Cookie\SetCookie([
-    "Name"     => 'sessionid',
-    "Value"    => 'ak91F09c_6sADwlo', // example
-    "Domain"   => ".instagram.com",
-    "Path"     => "/",
-    "Expires"  => '2026-01-01 00:00:00', // example
-    "Max-Age"  => "31536000",
-    "Secure"   => true,
-    "Discard"  => false,
-    "HttpOnly" => false,
-]);
-$cookieJar = new GuzzleHttp\Cookie\CookieJar(false, [$sessionId]);
+$cookieJar = GuzzleHttp\Cookie\CookieJar::fromArray([
+    'sessionid'  => '...',
+    'ds_user_id' => '...',
+    'csrftoken'  => '...',
+    // ...
+], '.instagram.com');
 
-$instagramApiClient = new JWorksUK\InstagramApi\Client(
-    new GuzzleHttp\Client(),
-    $cookieJar
-);
+$instagram = new JWorksUK\InstagramApi\Client(new GuzzleHttp\Client(), $cookieJar);
 
-$stories = $instagramApiClient->getStoriesByProfileIds([25025320]);
+$profile  = $instagram->getProfile('instagram');
+$media    = $instagram->getMedia('instagram', limit: 12);
+$post     = $instagram->getMediaByShortCode('DF5POlOxZkQ');
+$comments = $instagram->getCommentsByShortCode('DF5POlOxZkQ');
+$stories  = $instagram->getStoriesByProfileIds([25025320]);
+$nearby   = $instagram->getMediaByLocationId(106078429431815, tab: 'ranked');
 ```
+
+Failures throw `JWorksUK\InstagramApi\Exceptions\InstagramException`.
+
+### When it stops working
+
+Instagram's web app uses persisted GraphQL queries identified by a `doc_id`, and those IDs
+change every few months. Each endpoint class in `src/Endpoints` keeps its `QUERY_NAME` and
+`DOC_ID` as constants. When a query starts failing with "execution error", open the matching
+page on instagram.com with DevTools' Network tab, filter on `api/graphql`, find the request
+whose `fb_api_req_friendly_name` matches `QUERY_NAME`, and copy its `doc_id`.
 
 ## Change log
 

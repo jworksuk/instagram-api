@@ -22,6 +22,29 @@ class Profile implements Arrayable
         protected ?string $profilePictureHd = null
     ) {
     }
+
+    /**
+     * Build from the `user` object of PolarisProfilePageContentQuery.
+     */
+    public static function fromArray(array $user): static
+    {
+        return new static(
+            (int) ($user['pk'] ?? $user['id']),
+            $user['username'],
+            $user['full_name'] ?? '',
+            $user['biography'] ?? '',
+            (int) ($user['follower_count'] ?? 0),
+            (int) ($user['following_count'] ?? 0),
+            $user['profile_pic_url'] ?? '',
+            $user['external_url'] ?? null,
+            (int) ($user['media_count'] ?? 0),
+            $user['is_private'] ?? null,
+            $user['is_verified'] ?? null,
+            $user['is_business'] ?? null,
+            $user['hd_profile_pic_url_info']['url'] ?? null,
+        );
+    }
+
     public function toArray(): array
     {
         return [

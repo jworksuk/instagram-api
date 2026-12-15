@@ -17,15 +17,17 @@ class Comment implements Arrayable
     ) {
     }
 
+    /**
+     * Build from an item of /api/v1/media/{id}/comments/ `comments`.
+     */
     public static function create(array $comment): static
     {
-
         return new static(
-            $comment['id'],
-            $comment['text'],
-            new Carbon($comment['created_at']),
-            $comment['owner']['id'],
-            $comment['owner']['username'],
+            (int) $comment['pk'],
+            $comment['text'] ?? '',
+            Carbon::createFromTimestamp($comment['created_at']),
+            Media::userId($comment['user']),
+            $comment['user']['username'],
         );
     }
 

@@ -2,265 +2,142 @@
 
 namespace JWorksUK\InstagramApi;
 
-use Exception;
+use GuzzleHttp\Client as GuzzleHttp;
 use GuzzleHttp\Cookie\CookieJar;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Collection;
+use JWorksUK\InstagramApi\Endpoints\Endpoint;
+use JWorksUK\InstagramApi\Endpoints\GetCommentsByShortCodeEndpoint;
+use JWorksUK\InstagramApi\Endpoints\GetMediaByLocationIdEndpoint;
+use JWorksUK\InstagramApi\Endpoints\GetMediaByShortCodeEndpoint;
 use JWorksUK\InstagramApi\Endpoints\GetMediaByUsernameEndpoint;
+use JWorksUK\InstagramApi\Endpoints\GetProfileByIdEndpoint;
+use JWorksUK\InstagramApi\Endpoints\GetProfileEndpoint;
 use JWorksUK\InstagramApi\Endpoints\GetStoriesEndpoint;
-use JWorksUK\InstagramApi\Responses\CommentsResponse;
-use JWorksUK\InstagramApi\Responses\MediaResponse;
-use JWorksUK\InstagramApi\Models\Comment;
+use JWorksUK\InstagramApi\Exceptions\InstagramException;
 use JWorksUK\InstagramApi\Models\Media;
 use JWorksUK\InstagramApi\Models\Profile;
-use GuzzleHttp\Client as GuzzleHttp;
+use JWorksUK\InstagramApi\Models\Story;
+use JWorksUK\InstagramApi\Responses\CommentsResponse;
+use JWorksUK\InstagramApi\Responses\MediaResponse;
 
+/**
+ * Client for instagram.com's private web API. Requests need the cookies of a logged-in
+ * session (at least sessionid, ds_user_id and csrftoken).
+ */
 class Client
 {
-    const string USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36' .
-    ' (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
-    const string LOCALE = 'en-EN';
-    const string API_BASE = 'https://www.instagram.com/graphql/query/';
+    const string USER_AGENT = Endpoint::USER_AGENT;
+    const string LOCALE = Endpoint::LOCALE;
+
+    protected ?WebSession $webSession = null;
 
     public function __construct(protected GuzzleHttp $httpClient, protected CookieJar $cookies)
     {
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * Page tokens for GraphQL requests, loaded from the instagram.com homepage once per client.
+     *
+     * @throws InstagramException|GuzzleException
+     */
+    public function getWebSession(): WebSession
+    {
+        return $this->webSession ??= Endpoint::loadWebSession($this->httpClient, $this->cookies);
+    }
+
+    /**
+     * @template T of Endpoint
+     * @param class-string<T> $class
+     * @return T
+     */
+    protected function endpoint(string $class): Endpoint
+    {
+        return new $class($this->httpClient, $this->cookies, fn () => $this->getWebSession());
+    }
+
+    /**
+     * @throws InstagramException|GuzzleException
      */
     public function getProfile(string $username): Profile
     {
-        $response = $this->httpClient->request(
-            'GET',
-            'https://i.instagram.com/api/v1/users/web_profile_info/',
-            [
-                'query' => [
-                    'username' => $username,
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => array_merge(
-                    [
-                        'x-ig-app-id' => 936619743392459,
-                    ],
-                    $this->getDefaultHeaders()
-                )
-            ]
-        );
-
-        $response = json_decode((string) $response->getBody(), true);
-
-        if (!isset($response['data']['user'])) {
-            throw new Exception('Response error');
-        }
-
-        $user = $response['data']['user'];
-
-        return new Profile(
-            $user['id'],
-            $user['username'],
-            $user['full_name'],
-            $user['biography'],
-            $user['edge_followed_by']['count'],
-            $user['edge_follow']['count'],
-            $user['profile_pic_url'],
-            $user['external_url'],
-            $user['edge_owner_to_timeline_media']['count'] ?? 0,
-            $user['is_private'],
-            $user['is_verified'],
-            !($user['business_category_name'] === null),
-            $user['profile_pic_url_hd'] ?? null,
-        );
+        return $this->endpoint(GetProfileEndpoint::class)->execute($username);
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * @throws InstagramException|GuzzleException
      */
-    public function getProfileById(int $instagramId): Profile
+    public function getProfileById(int|string $instagramId): Profile
     {
-        $response = $this->httpClient->request(
-            'GET',
-            self::API_BASE,
-            [
-                'query' =>  [
-                    'doc_id' => '9539110062771438',
-                    'variables' => json_encode([
-                        'id' => $instagramId,
-                        'render_surface' => 'PROFILE'
-                    ]),
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders(),
-            ]
-        );
-
-        $response = json_decode((string) $response->getBody(), true);
-
-        $user = $response['data']['user'];
-        return new Profile(
-            $user['pk'],
-            $user['username'],
-            $user['full_name'],
-            $user['biography'],
-            $user['follower_count'],
-            $user['following_count'],
-            $user['profile_pic_url'],
-            $user['external_url'],
-            $user['media_count'] ?? 0,
-            $user['is_private'],
-            $user['is_verified'],
-            $user['is_business'],
-            $user['hd_profile_pic_url_info']['url'] ?? null,
-        );
+        return $this->endpoint(GetProfileByIdEndpoint::class)->execute($instagramId);
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * @param array<int|string> $profileId
+     * @return Collection<int, Story>
+     * @throws InstagramException|GuzzleException
      */
     public function getStoriesByProfileIds(array $profileId): Collection
     {
-        $endpoint = new GetStoriesEndpoint($this->httpClient, $this->cookies);
-        return $endpoint->execute($profileId);
+        return $this->endpoint(GetStoriesEndpoint::class)->execute($profileId);
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * @throws InstagramException|GuzzleException
      */
     public function getMedia(string $username, ?string $endCursor = null, int $limit = 12): MediaResponse
     {
-        $endpoint = new GetMediaByUsernameEndpoint($this->httpClient, $this->cookies);
-        return $endpoint->execute($username, $endCursor, $limit);
+        return $this->endpoint(GetMediaByUsernameEndpoint::class)
+            ->execute($username, $endCursor, $limit);
     }
 
     /**
-     * @throws Exception|GuzzleException
-     * @deprecated
+     * @throws InstagramException|GuzzleException
+     */
+    public function getMediaByShortCode(string $shortCode): Media
+    {
+        return $this->endpoint(GetMediaByShortCodeEndpoint::class)->execute($shortCode);
+    }
+
+    /**
+     * @throws InstagramException|GuzzleException
+     * @deprecated use getMediaByShortCode()
      */
     public function getMediaDetail(string $mediaLink): Media
     {
-        $response = $this->httpClient->request(
-            'GET',
-            $mediaLink,
-            [
-                'query' => [
-                    '__a' => '1',
-                    '__d' => 'dis'
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders()
-            ]
-        );
-
-        $response = json_decode($response->getBody(), true);
-
-        if (!isset($response['items'][0])) {
-            throw new Exception('media not found');
+        if (!preg_match('#/(?:p|reel|tv)/([A-Za-z0-9_-]+)#', $mediaLink, $matches)) {
+            throw new InstagramException("Not a post link: $mediaLink");
         }
 
-        return Media::create($response['items'][0]);
+        return $this->getMediaByShortCode($matches[1]);
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * @param string $tab 'ranked' (top posts) or 'recent'
+     * @throws InstagramException|GuzzleException
      */
     public function getMediaByLocationId(
-        int $locationId,
+        int|string $locationId,
         ?string $endCursor = null,
-        $limit = 12,
+        int $limit = 12,
         string $tab = 'recent'
     ): MediaResponse {
-        $response = $this->httpClient->request(
-            'GET',
-            self::API_BASE,
-            [
-                'query' => [
-                    'doc_id' => '27699671799676675',
-                    'variables' => json_encode([
-                        'location_id' => $locationId,
-                        'page_size_override' => $limit,
-                        'tab' => $tab,
-                        'after' => $endCursor
-                    ]),
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders(),
-            ]
-        );
-
-        $response = json_decode($response->getBody(), true);
-
-        if (!isset($response['data']['xdt_location_get_web_info_tab']['edges'])) {
-            throw new Exception('media not found');
-        }
-
-        $media = collect($response['data']['xdt_location_get_web_info_tab']['edges'])
-            ->pluck('node')
-            ->map(function ($post) {
-                return Media::create($post);
-            });
-
-        $endCursor = $this->getEndCursor($response['data']['xdt_location_get_web_info_tab']['page_info']);
-
-        return new MediaResponse($media, $endCursor);
+        return $this->endpoint(GetMediaByLocationIdEndpoint::class)
+            ->execute($locationId, $endCursor, $limit, $tab);
     }
 
     /**
-     * @throws Exception|GuzzleException
+     * Instagram now decides the page size for comments, so $limit is ignored.
+     *
+     * @throws InstagramException|GuzzleException
      */
     public function getCommentsByShortCode(
         string $shortCode,
         ?string $endCursor = null,
         int $limit = 50
     ): CommentsResponse {
-        $response = $this->httpClient->request(
-            'GET',
-            self::API_BASE,
-            [
-                'query' => [
-                    'query_hash' => '33ba35852cb50da46f5b5e889df7d159',
-                    'variables' => json_encode([
-                        'shortcode' => $shortCode,
-                        'first' => $limit,
-                        'after' => $endCursor
-                    ]),
-                ],
-                'cookies' => $this->getCookies(),
-                'headers' => $this->getDefaultHeaders(),
-            ]
-        );
-
-        $response = json_decode($response->getBody(), true);
-
-        if (!isset($response['data']['shortcode_media']['edge_media_to_comment']['edges'])) {
-            throw new Exception('comments not found');
-        }
-
-        $media = collect($response['data']['shortcode_media']['edge_media_to_comment']['edges'])
-            ->pluck('node')
-            ->map(function ($post) {
-                return Comment::create($post);
-            });
-
-        $endCursor = $this->getEndCursor($response['data']['shortcode_media']['edge_media_to_comment']['page_info']);
-
-        return new CommentsResponse($media, $endCursor);
-    }
-
-    protected function getEndCursor(array $pageInfo): ?string
-    {
-        if ($pageInfo['has_next_page']) {
-            return $pageInfo['end_cursor'];
-        }
-        return null;
-    }
-
-    protected function getDefaultHeaders(): array
-    {
-        return [
-            'user-agent'       => static::USER_AGENT,
-            'accept-language'  => static::LOCALE,
-            'x-requested-with' => 'XMLHttpRequest',
-        ];
+        return $this->endpoint(GetCommentsByShortCodeEndpoint::class)
+            ->execute($shortCode, $endCursor);
     }
 
     public function getCookies(): CookieJar
@@ -271,5 +148,6 @@ class Client
     public function setCookies(CookieJar $cookies): void
     {
         $this->cookies = $cookies;
+        $this->webSession = null;
     }
 }

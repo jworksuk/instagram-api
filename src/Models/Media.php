@@ -32,7 +32,7 @@ class Media implements Arrayable
         $location = isset($post['location']) ? Location::fromArray($post['location']) : null;
 
         return new static(
-            $post['user']['pk'],
+            static::userId($post['user'] ?? $post['owner'] ?? []),
             $post['pk'],
             $location,
             $post['code'],
@@ -40,7 +40,7 @@ class Media implements Arrayable
             static::getThumbnailFromImages($post['image_versions2']['candidates']),
             $post['image_versions2']['candidates'][0]['url'],
             static::getVideoUrlFromArray($post['video_versions'] ?? []),
-            new Carbon($post['taken_at']),
+            Carbon::createFromTimestamp($post['taken_at']),
             "https://www.instagram.com/p/{$post['code']}/",
             isset($post['caption']) ? $post['caption']['text'] : null,
             static::getSideCarItemsFromArray($post['carousel_media'] ?? [], $post['code']),
@@ -48,6 +48,20 @@ class Media implements Arrayable
             static::getCoAuthorsFromArray($post['coauthor_producers'] ?? []),
             static::getMusicFromArray($post['clips_metadata']['music_info'] ?? [])
         );
+    }
+
+    /**
+     * Instagram user objects carry the account id as `pk`, `id` or `pk_id` depending on the query.
+     */
+    public static function userId(array $user): int
+    {
+        $id = $user['pk'] ?? $user['id'] ?? $user['pk_id'] ?? null;
+
+        if ($id === null) {
+            throw new \UnexpectedValueException('User object has no id (pk/id/pk_id)');
+        }
+
+        return (int) $id;
     }
 
     protected static function getVideoUrlFromArray(?array $data): ?string
@@ -88,7 +102,7 @@ class Media implements Arrayable
         }
 
         return collect($taggedUsers['in'])->pluck('user')->map(function ($user) {
-            return new TaggedUser($user['pk'], $user['username']);
+            return new TaggedUser(static::userId($user), $user['username']);
         });
     }
 
@@ -99,7 +113,7 @@ class Media implements Arrayable
         }
 
         return collect($coAuthors)->map(function ($user) {
-            return new CoAuthor($user['pk'], $user['username']);
+            return new CoAuthor(static::userId($user), $user['username']);
         });
     }
 
@@ -114,9 +128,10 @@ class Media implements Arrayable
 
     private static function getThumbnailFromImages(array $images): string
     {
+        // Smallest-enough candidate; fall back to the first one when every candidate is wider than 640px.
         return collect($images)->reject(function (array $image) {
             return $image['width'] > 640;
-        })->pluck('url')->first();
+        })->pluck('url')->first() ?? $images[0]['url'];
     }
 
     public function getId(): int
