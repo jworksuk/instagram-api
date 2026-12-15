@@ -1,0 +1,43 @@
+name: linter
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install Dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+
+      - name: Check Code Style (PSR-2, phpcs.xml.dist)
+        run: vendor/bin/phpcs src tests
+
+      # Fails when any installed dependency has a known security advisory.
+      - name: Audit Dependencies
+        run: composer audit

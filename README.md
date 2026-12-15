@@ -2,7 +2,8 @@
 
 [![Latest Version on Packagist][ico-version]][link-packagist]
 [![Software License][ico-license]](LICENSE.md)
-[![Build Status][ico-travis]][link-travis]
+[![Tests][ico-tests]][link-tests]
+[![Linter][ico-lint]][link-lint]
 [![Coverage Status][ico-scrutinizer]][link-scrutinizer]
 [![Quality Score][ico-code-quality]][link-code-quality]
 [![Total Downloads][ico-downloads]][link-downloads]
@@ -85,13 +86,15 @@ The MIT License (MIT). Please see [License File](LICENSE.md) for more informatio
 
 [ico-version]: https://img.shields.io/packagist/v/jworksuk/instagram-api.svg?style=flat-square
 [ico-license]: https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square
-[ico-travis]: https://img.shields.io/travis/jworksuk/instagram-api/master.svg?style=flat-square
+[ico-tests]: https://github.com/jworksuk/instagram-api/actions/workflows/tests.yml/badge.svg
+[ico-lint]: https://github.com/jworksuk/instagram-api/actions/workflows/lint.yml/badge.svg
 [ico-scrutinizer]: https://img.shields.io/scrutinizer/coverage/g/jworksuk/instagram-api.svg?style=flat-square
 [ico-code-quality]: https://img.shields.io/scrutinizer/g/jworksuk/instagram-api.svg?style=flat-square
 [ico-downloads]: https://img.shields.io/packagist/dt/jworksuk/instagram-api.svg?style=flat-square
 
 [link-packagist]: https://packagist.org/packages/jworksuk/instagram-api
-[link-travis]: https://travis-ci.org/jworksuk/instagram-api
+[link-tests]: https://github.com/jworksuk/instagram-api/actions/workflows/tests.yml
+[link-lint]: https://github.com/jworksuk/instagram-api/actions/workflows/lint.yml
 [link-scrutinizer]: https://scrutinizer-ci.com/g/jworksuk/instagram-api/code-structure
 [link-code-quality]: https://scrutinizer-ci.com/g/jworksuk/instagram-api
 [link-downloads]: https://packagist.org/packages/jworksuk/instagram-api
