@@ -1,0 +1,47 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.4', '8.5', '8.6']
+
+    name: PHP ${{ matrix.php-version }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          tools: composer:v2
+          coverage: none
+
+      # composer.lock is not committed (this is a library), so every run resolves
+      # the newest versions composer.json allows, the same as a consuming app would.
+      - name: Install Dependencies
+        run: composer update --no-interaction --no-progress --prefer-dist
+
+      # --no-coverage: phpunit.xml.dist configures coverage reports, and with
+      # failOnWarning a missing coverage driver would fail the run.
+      - name: Run Tests
+        run: vendor/bin/phpunit --no-coverage
